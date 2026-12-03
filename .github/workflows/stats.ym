@@ -1,0 +1,39 @@
+name: Cartes de stats GitHub
+
+on:
+  schedule:
+    - cron: "0 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  cards:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Carte de statistiques
+        uses: stats-organization/github-readme-stats-action@v2
+        with:
+          card: stats
+          options: username=Ezeril&show_icons=true&theme=tokyonight&hide_border=true&border_radius=10&locale=fr
+          path: profile/stats.svg
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Carte des langages
+        uses: stats-organization/github-readme-stats-action@v2
+        with:
+          card: top-langs
+          options: username=Ezeril&layout=compact&theme=tokyonight&hide_border=true&border_radius=10&locale=fr
+          path: profile/top-langs.svg
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Enregistrer les cartes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add profile/*.svg
+          git commit -m "Mise à jour des cartes de stats" || exit 0
+          git push
