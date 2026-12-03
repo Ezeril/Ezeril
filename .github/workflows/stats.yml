@@ -1,0 +1,74 @@
+name: Generate stats
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 3 * * *"
+  push:
+    paths:
+      - ".github/workflows/stats.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  stats:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Generate SVG
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          USER: Ezeril
+        run: |
+          mkdir -p profile
+          cat > gen.mjs <<'EOF'
+          const h = { Authorization: `Bearer ${process.env.GH_TOKEN}`, "User-Agent": "stats" };
+          const u = process.env.USER;
+          const get = async (url) => (await fetch(url, { headers: h })).json();
+          const user = await get(`https://api.github.com/users/${u}`);
+          const repos = (await get(`https://api.github.com/users/${u}/repos?per_page=100&type=owner`)).filter(r => !r.fork);
+          const stars = repos.reduce((a, r) => a + r.stargazers_count, 0);
+          const langs = {};
+          for (const r of repos) {
+            const l = await get(r.languages_url);
+            for (const [k, v] of Object.entries(l)) langs[k] = (langs[k] || 0) + v;
+          }
+          const total = Object.values(langs).reduce((a, b) => a + b, 0) || 1;
+          const top = Object.entries(langs).sort((a, b) => b[1] - a[1]).slice(0, 5);
+
+          const bg = `<rect width="100%" height="100%" rx="10" fill="#1a1b27"/>`;
+          const font = `font-family="Segoe UI, Arial, sans-serif"`;
+          const rows = [["Dépôts publics", user.public_repos], ["Étoiles reçues", stars], ["Followers", user.followers]];
+
+          const stats = `<svg xmlns="http://www.w3.org/2000/svg" width="360" height="170" viewBox="0 0 360 170">${bg}
+          <text x="20" y="35" ${font} font-size="18" font-weight="600" fill="#70a5fd">Statistiques GitHub</text>
+          ${rows.map((r, i) => `<text x="20" y="${75 + i * 30}" ${font} font-size="14" fill="#c0caf5">${r[0]}</text><text x="340" y="${75 + i * 30}" text-anchor="end" ${font} font-size="14" font-weight="600" fill="#c0caf5">${r[1]}</text>`).join("")}
+          </svg>`;
+
+          const colors = ["#f7df1e", "#70a5fd", "#bb9af7", "#9ece6a", "#f7768e"];
+          const langsSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="360" height="170" viewBox="0 0 360 170">${bg}
+          <text x="20" y="35" ${font} font-size="18" font-weight="600" fill="#70a5fd">Langages principaux</text>
+          ${top.map(([n, v], i) => { const p = (v / total) * 100; return `<text x="20" y="${68 + i * 20}" ${font} font-size="12" fill="#c0caf5">${n}</text><rect x="120" y="${58 + i * 20}" width="170" height="8" rx="4" fill="#2a2b3d"/><rect x="120" y="${58 + i * 20}" width="${(p / 100) * 170}" height="8" rx="4" fill="${colors[i]}"/><text x="340" y="${68 + i * 20}" text-anchor="end" ${font} font-size="12" fill="#c0caf5">${p.toFixed(1)}%</text>`; }).join("")}
+          </svg>`;
+
+          import("node:fs").then(fs => {
+            fs.writeFileSync("profile/stats.svg", stats);
+            fs.writeFileSync("profile/top-langs.svg", langsSvg);
+          });
+          EOF
+          node gen.mjs
+          rm gen.mjs
+
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add profile
+          git diff --staged --quiet || git commit -m "Update stats"
+          git push
