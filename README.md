@@ -54,8 +54,8 @@ const ezeril = {
 
 <div align="center">
 
-<img height="170" src="https://github-readme-stats.vercel.app/api?username=Ezeril&show_icons=true&theme=tokyonight&hide_border=true&border_radius=10&locale=fr" alt="Statistiques GitHub" />
-<img height="170" src="https://github-readme-stats.vercel.app/api/top-langs/?username=Ezeril&layout=compact&theme=tokyonight&hide_border=true&border_radius=10&locale=fr" alt="Langages principaux" />
+<img height="170" src="./profile/stats.svg" alt="Statistiques GitHub" />
+<img height="170" src="./profile/top-langs.svg" alt="Langages principaux" />
 
 </div>
 
